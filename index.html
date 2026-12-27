@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keko Oyun 3D</title>
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif;user-select:none}
+button{position:fixed;bottom:24px;width:72px;height:72px;border:0;border-radius:50%;background:#0008;color:#fff;font-size:24px;touch-action:none}
+#sol{left:16px}#sag{left:100px}#gaz{right:16px;background:#1a7f37cc}#fren{right:100px;background:#b62324cc}
+#hiz{position:fixed;top:12px;left:16px;color:#fff;font-size:26px;text-shadow:0 1px 4px #000}
+#para{position:fixed;top:48px;left:16px;color:#ffd83d;font-weight:700;font-size:24px;text-shadow:0 1px 4px #000}
+#harita{position:fixed;top:10px;right:10px;background:#000a;border-radius:10px}
+</style>
+</head>
+<body>
+<div id="hiz"></div>
+<div id="para">$0</div>
+<canvas id="harita" width="120" height="120"></canvas>
+<button id="sol">◀</button><button id="sag">▶</button>
+<button id="fren">▼</button><button id="gaz">▲</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// SAHNE, KAMERA, RENDERER
+const sahne=new THREE.Scene();
+sahne.background=new THREE.Color(0x87bfe8);
+sahne.fog=new THREE.Fog(0x87bfe8,80,260);
+const kamera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.1,600);
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,1.5));
+r.setSize(innerWidth,innerHeight);
+document.body.appendChild(r.domElement);
+addEventListener('resize',()=>{kamera.aspect=innerWidth/innerHeight;kamera.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+sahne.add(new THREE.HemisphereLight(0xffffff,0x556644,0.8));
+const gunes=new THREE.DirectionalLight(0xfff2d0,0.7);
+gunes.position.set(50,100,30);sahne.add(gunes);
+
+// ŞEHİR
+function kutu(w,h,d,renk,x,y,z,ana=sahne){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:renk}));
+  m.position.set(x,y,z);ana.add(m);return m;
+}
+function top3(boy,renk,x,y,z){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(boy,8,6),new THREE.MeshLambertMaterial({color:renk}));
+  m.position.set(x,y,z);sahne.add(m);
+}
+kutu(520,1,520,0x44474d,0,-0.5,0);
+for(let i=-6;i<=6;i++)for(let n=-240;n<240;n+=8){
+  kutu(0.3,0.05,3,0xf2c230,i*40,0.03,n);
+  kutu(3,0.05,0.3,0xf2c230,n,0.03,i*40);
+}
+function pencere(kat){
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);
+  g.fillStyle='#345';g.fillRect(14,12,36,40);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,kat);return t;
+}
+const renkler=[0xd98c6a,0x8fb3c9,0xe0c98a,0xb4a1cf,0x9fc29a,0xdddddd];
+for(let i=-6;i<6;i++)for(let j=-6;j<6;j++){
+  const x=i*40+20,z=j*40+20,h=10+Math.random()*30;
+  kutu(26,0.4,26,0xb8b5ab,x,0.2,z);
+  const duvar=new THREE.MeshLambertMaterial({color:renkler[Math.floor(Math.random()*6)],map:pencere(Math.round(h/4))});
+  const cati=new THREE.MeshLambertMaterial({color:0x666666});
+  const bina=new THREE.Mesh(new THREE.BoxGeometry(22,h,22),[duvar,duvar,cati,cati,duvar,duvar]);
+  bina.position.set(x,h/2,z);sahne.add(bina);
+  for(const k of [8,32]){ // ağaçlar
+    kutu(0.5,2.6,0.5,0x6b4a2b,i*40+8,1.3,j*40+k);
+    top3(1.6,0x3f8a4c,i*40+8,3.6,j*40+k);
+  }
+}
+
+// ARABALAR
+function araba(renk){
+  const g=new THREE.Group();
+  kutu(2.4,0.8,4.6,renk,0,0.9,0,g);
+  kutu(2.1,0.8,2.2,0x223344,0,1.7,-0.3,g);
+  kutu(2.2,0.15,1.8,renk,0,2.15,-0.4,g);
+  for(const x of [-1.25,1.25])for(const z of [-1.5,1.5])kutu(0.4,0.9,0.9,0x111111,x,0.45,z,g);
+  for(const x of [-0.8,0.8]){kutu(0.5,0.25,0.1,0xfff6b0,x,0.95,2.32,g);kutu(0.5,0.25,0.1,0xff2222,x,0.95,-2.32,g)}
+  sahne.add(g);return g;
+}
+const ben=araba(0xd8343a);
+const trafik=[];
+for(let n=0;n<14;n++){
+  const t=araba(renkler[n%6]);
+  t.position.set((n-7)*40+4,0,Math.random()*400-200);
+  trafik.push(t);
+}
+
+// İNSANLAR
+const insanlar=[];
+for(let n=0;n<40;n++){
+  const g=new THREE.Group();
+  kutu(0.7,1,0.4,Math.random()*0xffffff,0,1.2,0,g);
+  kutu(0.45,0.45,0.45,0xe2b48c,0,1.95,0,g);
+  kutu(0.5,0.7,0.3,0x2b2d33,0,0.35,0,g);
+  g.position.set(Math.random()*440-220,0,(Math.floor(Math.random()*11)-5)*40+7.3);
+  g.userData.v=(Math.random()<0.5?-1:1)*0.05;
+  g.rotation.y=Math.PI/2;
+  sahne.add(g);insanlar.push(g);
+}
+
+// ALTINLAR
+const altinlar=[];
+function yerlestir(a){a.position.set((Math.floor(Math.random()*5)-2)*40,1.4,Math.random()*360-180)}
+for(let n=0;n<25;n++){
+  const a=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.25,16),new THREE.MeshBasicMaterial({color:0xffd83d}));
+  a.rotation.x=Math.PI/2;yerlestir(a);sahne.add(a);altinlar.push(a);
+}
+let para=0;
+
+// MİNİ HARİTA
+const hr=document.getElementById('harita').getContext('2d');
+function nokta(p,renk,b){hr.fillStyle=renk;hr.fillRect(60-p.x*0.23-b/2,60-p.z*0.23-b/2,b,b)}
+function haritaCiz(){
+  hr.clearRect(0,0,120,120);
+  hr.fillStyle='#666';
+  for(let i=-6;i<=6;i++){const p=60+i*40*0.23;hr.fillRect(p,4,2,112);hr.fillRect(4,p,112,2)}
+  for(const a of altinlar)nokta(a.position,'#ffd83d',3);
+  for(const t of trafik)nokta(t.position,'#8ab4ff',4);
+  nokta(ben.position,'#ff3b3b',7);
+}
+
+// KONTROLLER
+const bas={};
+for(const id of ['sol','sag','gaz','fren']){
+  const b=document.getElementById(id);
+  b.onpointerdown=()=>bas[id]=true;
+  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>bas[id]=false;
+  b.oncontextmenu=e=>e.preventDefault();
+}
+const tus={ArrowLeft:'sol',ArrowRight:'sag',ArrowUp:'gaz',ArrowDown:'fren'};
+onkeydown=e=>bas[tus[e.key]]=true;
+onkeyup=e=>bas[tus[e.key]]=false;
+function carpti(x,z){
+  if(Math.abs(x)>250||Math.abs(z)>250)return true;
+  const mx=((x%40)+40)%40,mz=((z%40)+40)%40;
+  if(Math.abs(x)<240&&Math.abs(z)<240&&mx>7.5&&mx<32.5&&mz>7.5&&mz<32.5)return true;
+  return trafik.some(t=>Math.hypot(t.position.x-x,t.position.z-z)<3.5);
+}
+
+// OYUN DÖNGÜSÜ
+let hiz=0,aci=0,once=performance.now();
+kamera.position.set(0,7,-13);
+function dongu(simdi){
+  const dt=Math.min((simdi-once)/16.67,3);once=simdi;
+  if(bas.gaz)hiz+=0.015*dt;
+  if(bas.fren)hiz-=0.025*dt;
+  hiz=Math.max(-0.4,Math.min(1.2,hiz*Math.pow(0.99,dt)));
+  const don=(bas.sol?1:0)-(bas.sag?1:0);
+  aci+=don*0.035*dt*Math.max(-1,Math.min(1,hiz*3));
+  const x=ben.position.x+Math.sin(aci)*hiz*dt,z=ben.position.z+Math.cos(aci)*hiz*dt;
+  if(carpti(x,z))hiz*=-0.4;else ben.position.set(x,0,z);
+  ben.rotation.y=aci;
+  for(const t of trafik){
+    const ileri=t.position.z+0.3*dt;
+    const yakin=Math.hypot(t.position.x-ben.position.x,ileri-ben.position.z)<5;
+    if(!yakin)t.position.z=ileri>240?-240:ileri;
+  }
+  for(const g of insanlar){
+    g.position.x+=g.userData.v*dt;
+    if(Math.abs(g.position.x)>230)g.userData.v=-Math.sign(g.position.x)*0.05;
+  }
+  for(const a of altinlar){
+    a.rotation.z+=0.05*dt;
+    if(Math.hypot(a.position.x-ben.position.x,a.position.z-ben.position.z)<3){
+      para+=100;yerlestir(a);
+      document.getElementById('para').textContent='$'+para;
+    }
+  }
+  const hedef=new THREE.Vector3(ben.position.x-Math.sin(aci)*13,7,ben.position.z-Math.cos(aci)*13);
+  kamera.position.lerp(hedef,0.1);
+  kamera.lookAt(ben.position.x,2,ben.position.z);
+  document.getElementById('hiz').textContent=Math.round(Math.abs(hiz)*120)+' km/s';
+  haritaCiz();
+  r.render(sahne,kamera);
+  requestAnimationFrame(dongu);
+}
+requestAnimationFrame(dongu);
+</script>
+</body>
+</html>
